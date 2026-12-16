@@ -1,0 +1,54 @@
+# YAML — .github/workflows/build-ipa.yml — GitHub Actions/macOS
+name: Gerar IPA
+
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Preparar Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_16.4.app/Contents/Developer ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          fi
+          xcodebuild -version
+
+      - name: Conferir arquivos
+        run: python3 scripts/validate_project.py
+
+      - name: Executar testes
+        run: bash scripts/test-core.sh
+
+      - name: Compilar e gerar IPA
+        run: bash scripts/build-ipa.sh
+
+      - name: Disponibilizar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Avatar-IPA-sem-assinatura
+          path: |
+            build/export/Avatar-unsigned.ipa
+            build/export/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Disponibilizar log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Avatar-build-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
